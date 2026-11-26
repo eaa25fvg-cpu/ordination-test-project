@@ -248,13 +248,12 @@ public class DataService
 
         if (patient == null)
         {
-            throw new ArgumentException($"Patient med id {patientId} findes ikke");
+            throw new ArgumentNullException($"Patient med id {patientId} findes ikke");
         }
         if (laegemiddel == null)
         {
-            throw new ArgumentException($"Lægemiddel med id {laegemiddelId} findes ikke");
+            throw new ArgumentNullException($"Lægemiddel med id {laegemiddelId} findes ikke");
         }
-
 
         double vaegt = patient.vaegt;
         double faktor;
