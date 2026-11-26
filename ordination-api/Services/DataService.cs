@@ -130,27 +130,108 @@ public class DataService
         return db.Laegemiddler.ToList();
     }
 
-    public PN OpretPN(int patientId, int laegemiddelId, double antal, DateTime startDato, DateTime slutDato) {
-        // TODO: Implement!
-        return null!;
+    public PN OpretPN(int patientId, int laegemiddelId, double antal, DateTime startDato, DateTime slutDato)
+    {
+        Patient? patient = db.Patienter.Include(p => p.ordinationer).FirstOrDefault(p => p.PatientId == patientId);
+        Laegemiddel? laegemiddel = db.Laegemiddler.Find(laegemiddelId);
+        
+        if (patient == null) {
+            throw new ArgumentException($"Patient med id {patientId} findes ikke.");
+        }
+        if (laegemiddel == null) {
+            throw new ArgumentException($"Lægemiddel med id {laegemiddelId} findes ikke.");
+        }
+        if (antal <= 0) {
+            throw new ArgumentException("Antal enheder skal være større end 0.");
+        }
+        if (startDato > slutDato) {
+            throw new ArgumentException("Startdato skal være før eller lig med slutdato.");
+        }
+
+        PN pn = new PN(startDato, slutDato, antal, laegemiddel);
+
+        db.Ordinationer.Add(pn);
+        patient.ordinationer.Add(pn);
+        db.SaveChanges();
+
+        return pn;
     }
 
     public DagligFast OpretDagligFast(int patientId, int laegemiddelId, 
         double antalMorgen, double antalMiddag, double antalAften, double antalNat, 
         DateTime startDato, DateTime slutDato) {
 
-        // TODO: Implement!
-        return null!;
+        Patient? patient = db.Patienter.Include(p => p.ordinationer).FirstOrDefault(p => p.PatientId == patientId);
+        Laegemiddel? laegemiddel = db.Laegemiddler.Find(laegemiddelId);
+
+        if (patient == null) {
+            throw new ArgumentException($"Patient med id {patientId} findes ikke.");
+        }
+        if (laegemiddel == null) {
+            throw new ArgumentException($"Lægemiddel med id {laegemiddelId} findes ikke.");
+        }
+        if (antalMorgen < 0 || antalMiddag < 0 || antalAften < 0 || antalNat < 0) {
+            throw new ArgumentException("Antal enheder må ikke være negativt.");
+        }
+        if (antalMorgen + antalMiddag + antalAften + antalNat <= 0) {
+            throw new ArgumentException("Der skal gives mindst én dosis i løbet af døgnet.");
+        }
+        if (startDato.Date >= slutDato.Date) {
+            throw new ArgumentException("Startdato skal være før slutdato.");
+        }
+
+        DagligFast dagligFast = new DagligFast(startDato, slutDato, laegemiddel,
+            antalMorgen, antalMiddag, antalAften, antalNat);
+
+        db.Ordinationer.Add(dagligFast);
+        patient.ordinationer.Add(dagligFast);
+        db.SaveChanges();
+
+        return dagligFast;
     }
 
     public DagligSkæv OpretDagligSkaev(int patientId, int laegemiddelId, Dosis[] doser, DateTime startDato, DateTime slutDato) {
-        // TODO: Implement!
-        return null!;
+        Patient? patient = db.Patienter.Include(p => p.ordinationer).FirstOrDefault(p => p.PatientId == patientId);
+        Laegemiddel? laegemiddel = db.Laegemiddler.Find(laegemiddelId);
+
+        if (patient == null) {
+            throw new ArgumentException($"Patient med id {patientId} findes ikke.");
+        }
+        if (laegemiddel == null) {
+            throw new ArgumentException($"Lægemiddel med id {laegemiddelId} findes ikke.");
+        }
+        if (doser == null || doser.Length == 0) {
+            throw new ArgumentException("Der skal være mindst én dosis.");
+        }
+        if (doser.Any(d => d.antal <= 0)) {
+            throw new ArgumentException("Antal enheder i hver dosis skal være større end 0.");
+        }
+        if (startDato.Date >= slutDato.Date) {
+            throw new ArgumentException("Startdato skal være før slutdato.");
+        }
+
+        DagligSkæv dagligSkæv = new DagligSkæv(startDato, slutDato, laegemiddel, doser);
+
+        db.Ordinationer.Add(dagligSkæv);
+        patient.ordinationer.Add(dagligSkæv);
+        db.SaveChanges();
+
+        return dagligSkæv;
     }
 
     public string AnvendOrdination(int id, Dato dato) {
-        // TODO: Implement!
-        return null!;
+        PN? pn = db.PNs.Include(o => o.dates).FirstOrDefault(o => o.OrdinationId == id);
+
+        if (pn == null) {
+            throw new ArgumentException($"PN-ordination med id {id} findes ikke.");
+        }
+
+        if (pn.givDosis(dato)) {
+            db.SaveChanges();
+            return $"Dosis givet den {dato.dato:dd-MM-yyyy}.";
+        }
+
+        return $"Dosis ikke givet: {dato.dato:dd-MM-yyyy} er uden for ordinationens gyldighedsperiode.";
     }
 
     /// <summary>
@@ -160,9 +241,38 @@ public class DataService
     /// <param name="patient"></param>
     /// <param name="laegemiddel"></param>
     /// <returns></returns>
-	public double GetAnbefaletDosisPerDøgn(int patientId, int laegemiddelId) {
-        // TODO: Implement!
-        return -1;
-	}
+	public double GetAnbefaletDosisPerDøgn(int patientId, int laegemiddelId)
+    {
+        Patient? patient = db.Patienter.Find(patientId);
+        Laegemiddel? laegemiddel = db.Laegemiddler.Find(laegemiddelId);
+
+        if (patient == null)
+        {
+            throw new ArgumentException($"Patient med id {patientId} findes ikke");
+        }
+        if (laegemiddel == null)
+        {
+            throw new ArgumentException($"Lægemiddel med id {laegemiddelId} findes ikke");
+        }
+
+
+        double vaegt = patient.vaegt;
+        double faktor;
+
+        if (vaegt < 25)
+        {
+            faktor = laegemiddel.enhedPrKgPrDoegnLet;
+        }
+        else if (vaegt > 120)
+        {
+            faktor = laegemiddel.enhedPrKgPrDoegnTung;
+        }
+        else
+        {
+            faktor = laegemiddel.enhedPrKgPrDoegnNormal;
+        }
+
+        return vaegt * faktor;
+    }
     
 }

@@ -17,13 +17,27 @@ public class PN : Ordination {
     /// Returner false ellers og datoen givesDen ignoreres
     /// </summary>
     public bool givDosis(Dato givesDen) {
-        // TODO: Implement!
+        DateTime dag = givesDen.dato.Date;
+        // Der gives ikke medicin på slutdatoen: startdato inklusiv, slutdato eksklusiv.
+        if (dag >= startDen.Date && dag < slutDen.Date) {
+            dates.Add(givesDen);
+            return true;
+        }
         return false;
     }
 
+    /// <summary>
+    /// (antal gange ordinationen er anvendt * antal enheder) / (antal dage mellem første og sidste givning).
+    /// Både første og sidste dag er inklusive. Returnerer 0 hvis ordinationen ikke er anvendt.
+    /// </summary>
     public override double doegnDosis() {
-    	// TODO: Implement!
-        return -1;
+        if (dates.Count == 0) {
+            return 0;
+        }
+        DateTime første = dates.Min(d => d.dato).Date;
+        DateTime sidste = dates.Max(d => d.dato).Date;
+        int dage = (sidste - første).Days + 1;
+        return (getAntalGangeGivet() * antalEnheder) / dage;
     }
 
 
