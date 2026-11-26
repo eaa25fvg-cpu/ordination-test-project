@@ -20,9 +20,9 @@ public abstract class Ordination {
     /// <summary>
     /// Antal hele dage mellem startdato og slutdato. Inklusiv start, eksklusiv slut.
     /// </summary>
-    public int antalDage() {
-        // TODO: Implement!
-        return -1;
+    public int antalDage()
+    {
+        return (slutDen.Date - startDen.Date).Days;
     }
 
     public override String ToString() {
