@@ -144,8 +144,8 @@ public class DataService
         if (antal <= 0) {
             throw new ArgumentException("Antal enheder skal være større end 0.");
         }
-        if (startDato > slutDato) {
-            throw new ArgumentException("Startdato skal være før eller lig med slutdato.");
+        if (startDato.Date >= slutDato.Date) {
+            throw new ArgumentException("Startdato skal være før slutdato.");
         }
 
         PN pn = new PN(startDato, slutDato, antal, laegemiddel);
